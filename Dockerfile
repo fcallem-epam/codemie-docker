@@ -62,6 +62,11 @@ RUN curl -fsSL https://deb.nodesource.com/setup_24.x | bash - \
 # Global packages
 RUN npm i -gy npkill ntl http-server npm-check-updates @codemieai/code @anthropic-ai/claude-code@latest
 
+# Unreleased codemie-code builds in vendor/*.tgz replace the npm one (see README)
+COPY vendor/ /tmp/vendor/
+RUN if ls /tmp/vendor/*.tgz >/dev/null 2>&1; then npm i -gy /tmp/vendor/*.tgz; fi \
+    && rm -rf /tmp/vendor
+
 # managed-settings dir — created as root, owned by epam (still root here)
 RUN mkdir -p /etc/claude-code && chown epam:epam /etc/claude-code
 
