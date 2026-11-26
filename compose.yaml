@@ -1,0 +1,47 @@
+services:
+  claude:
+    image: "epam-codemie-code:${IMAGE_VARIANT:-developer}"
+    build:
+      context: .
+      target: "${IMAGE_VARIANT:-developer}"
+    platform: linux/amd64
+    pull_policy: never
+    stdin_open: true
+    tty: true
+    environment:
+      # Injected at runtime from the host's gh session — never stored in this file
+      GH_TOKEN: "${GH_TOKEN}"
+      # Docker defaults TERM=xterm without COLORTERM, so Claude Code downgrades its colors (selection highlight)
+      TERM: xterm-256color
+      COLORTERM: truecolor
+    volumes:
+      # AWS SSO session — read-only: the container only reads credentials, never writes them
+      - "${HOME}/.aws:/home/epam/.aws:ro"
+      - "${HOME}/.aws/sso:/home/epam/.aws/sso"
+      # managed-settings/managed-settings.json — host bind-mount (via ENABLE_MANAGED_SETTINGS in start.sh)
+      # takes precedence; named volume removed to avoid shadowing the host file
+      - epam-codemie-code-brew:/home/epam/.brew
+      # Claude config — persists auth state, plugin cache, settings across restarts
+      # projects/ and engram/ are bind-mounted below so they stay portable on disk
+      - ./docker/claude-config:/home/epam/.claude
+      # ~/.claude.json holds theme, trust and onboarding state — otherwise Claude asks to configure on every start
+      - ./docker/claude.json:/home/epam/.claude.json
+      # engram memory DB — stored in this repo folder so it's portable
+      - "./docker/engram:/home/epam/.engram"
+      # direnv allow/deny state — otherwise `direnv allow` is lost with the --rm container
+      - "./docker/direnv:/home/epam/.local/share/direnv"
+      # Claude session history and project transcripts (daily cost counter needs this)
+      # - "./docker/claude-sessions:/home/epam/.claude/projects"
+      # SSH keys for git push over SSH
+      - "${HOME}/.ssh:/home/epam/.ssh:ro"
+      # Your code — host mount disabled for now so nothing in the container can delete Mac files;
+      # a named volume keeps clones alive across --rm restarts instead
+      # - "${HOME}/Dev/epam:/home/epam/dev"
+      - epam-codemie-code-dev:/home/epam/dev
+      # Optional mounts (gitconfig, npmrc, wakatime) are injected by start.sh
+      # based on ENABLE_GITCONFIG / ENABLE_NPMRC / ENABLE_WAKATIME in .envrc
+
+volumes:
+  epam-codemie-code-brew:
+  epam-codemie-code-dev:
+  # epam-codemie-code-claude:

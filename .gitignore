@@ -1,0 +1,6 @@
+.envrc
+managed-settings/*
+!managed-settings/*.example.json
+
+# All container runtime state and personal config (mounts, claude config, certs)
+docker/

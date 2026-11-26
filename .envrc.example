@@ -1,0 +1,18 @@
+# Copy this to .envrc and run `direnv allow` to activate.
+# .envrc is gitignored — personal settings stay off the repo.
+
+# Mount ~/.gitconfig into the container (needed for git commits with your identity)
+# export ENABLE_GITCONFIG=true
+
+# Mount ~/.npmrc (Artifactory or other private npm registry config)
+# export ENABLE_NPMRC=true
+
+# Mount ~/.wakatime.cfg (WakaTime time tracking)
+# export ENABLE_WAKATIME=true
+
+# Mount a local managed-settings/managed-settings.json override into /etc/claude-code/
+# Lets you tweak managed settings without rebuilding.
+# export ENABLE_MANAGED_SETTINGS=true
+
+# Image variant to build/run: developer (zsh + dev tools) or bare
+IMAGE_VARIANT=developer  # or bare
