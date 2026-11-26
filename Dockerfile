@@ -39,7 +39,7 @@ RUN curl -fsSL "https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip" -o /tm
 RUN REAL_AWS="$(readlink -f /usr/local/bin/aws)" \
     && { \
     echo '#!/bin/sh'; \
-    echo '# shortcut: callback uses a random port outside the forwarded range, drop if aws sso login gets a fixed port'; \
+    echo '# shortcut: no ports are published, so the callback cannot be reached; drop if that changes'; \
     echo 'case " $* " in *" --use-device-code "*) ;; *" sso login "*) set -- "$@" --use-device-code ;; esac'; \
     echo "exec \"${REAL_AWS}\" \"\$@\""; \
     } > /usr/local/bin/aws-wrapper \
