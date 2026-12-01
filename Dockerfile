@@ -93,6 +93,9 @@ RUN brew tap gentleman-programming/tap \
     && brew trust gentleman-programming/tap \
     && brew install gentleman-programming/tap/engram
 
+# Linters
+RUN brew install yamllint shellcheck
+
 # wheelhouse skills/agents for Claude Code (non-interactive installer; --copy so the
 # result is self-contained inside the image instead of symlinks into the download dir)
 # ponytail: layer cache freezes the release — rebuild without cache to pick up a newer one
