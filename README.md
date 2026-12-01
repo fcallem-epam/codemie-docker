@@ -38,7 +38,7 @@ No ports are published. Browser callbacks cannot reach the container, so paste t
 
 ## Unreleased codemie-code build (`vendor/`)
 
-Pasting callback URLs needs [codemie-ai/codemie-code#913](https://github.com/codemie-ai/codemie-code/pull/913). Until it is released, the image installs `vendor/codemieai-code-*.tgz` over the npm package.
+Pasting callback URLs needs [codemie-ai/codemie-code#913](https://github.com/codemie-ai/codemie-code/pull/913). Until it is released, the image installs `vendor/codemieai-code-*.tgz` instead of the npm package.
 
 - Update it: in the codemie-code checkout, `npm pack --pack-destination <this repo>/vendor`, then `./build.sh`.
 - Once #913 is released: delete the `.tgz` (keep `vendor/.gitkeep`) and rebuild.

@@ -20,7 +20,6 @@ services:
       - "${HOME}/.aws/sso:/home/epam/.aws/sso"
       # managed-settings/managed-settings.json — host bind-mount (via ENABLE_MANAGED_SETTINGS in start.sh)
       # takes precedence; named volume removed to avoid shadowing the host file
-      - epam-codemie-code-brew:/home/epam/.brew
       # Claude config — persists auth state, plugin cache, settings across restarts
       # projects/ and engram/ are bind-mounted below so they stay portable on disk
       - ./docker/claude-config:/home/epam/.claude
@@ -42,6 +41,5 @@ services:
       # based on ENABLE_GITCONFIG / ENABLE_NPMRC / ENABLE_WAKATIME in .envrc
 
 volumes:
-  epam-codemie-code-brew:
   epam-codemie-code-dev:
   # epam-codemie-code-claude:

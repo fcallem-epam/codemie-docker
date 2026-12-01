@@ -63,13 +63,18 @@ RUN curl -fsSL https://deb.nodesource.com/setup_24.x | bash - \
 # since a non-root `corepack enable` fails with EACCES on /usr/bin
 RUN corepack enable
 
-# Global packages
-RUN npm i -gy npkill ntl http-server npm-check-updates @codemieai/code @anthropic-ai/claude-code@latest
-
-# Unreleased codemie-code builds in vendor/*.tgz replace the npm one (see README)
-COPY vendor/ /tmp/vendor/
-RUN if ls /tmp/vendor/*.tgz >/dev/null 2>&1; then npm i -gy /tmp/vendor/*.tgz; fi \
-    && rm -rf /tmp/vendor
+# Global packages, in one layer so nothing is stored twice:
+# - an unreleased codemie-code build in vendor/*.tgz replaces the npm one (see README)
+# - codemie-opencode ships musl/baseline variants its launcher never picks (~440MB)
+# - chown here, not in a later layer, so epam can `npm i -g` without a 1.7GB copy
+# - the npm cache lives in a BuildKit cache mount, not in the image
+RUN --mount=type=bind,source=vendor,target=/tmp/vendor \
+    --mount=type=cache,target=/root/.npm \
+    CODEMIE="$(ls /tmp/vendor/*.tgz 2>/dev/null || echo @codemieai/code)" \
+    && npm i -gy npkill ntl http-server npm-check-updates $CODEMIE @anthropic-ai/claude-code@latest \
+    && find /usr/lib/node_modules/@codemieai/code/node_modules/@codemieai -maxdepth 1 \
+    \( -name 'codemie-opencode-*-musl' -o -name 'codemie-opencode-*-baseline' \) -exec rm -rf {} + \
+    && chown -R epam:epam /usr/lib/node_modules
 
 # managed-settings dir — created as root, owned by epam (still root here)
 RUN mkdir -p /etc/claude-code && chown epam:epam /etc/claude-code
@@ -88,16 +93,17 @@ RUN curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.s
     && NONINTERACTIVE=1 bash /tmp/brew-install.sh --path=/home/epam/.brew \
     && rm /tmp/brew-install.sh
 
-# Install engram from its public tap
-RUN brew tap gentleman-programming/tap \
+# One brew run: engram and snyk from their taps, glab, linters, and uv for Python tooling
+# (uv-managed, no global pip packages; yamllint brings its own PyYAML).
+# ~/.brew is not a volume: the image is the only source, so add tools here to keep them.
+# Downloads go to a BuildKit cache mount (uid = epam) instead of the image.
+RUN --mount=type=cache,target=/home/epam/.cache/Homebrew,uid=1001,gid=1001 \
+    brew tap gentleman-programming/tap \
     && brew trust gentleman-programming/tap \
-    && brew install gentleman-programming/tap/engram
-
-# Linters
-RUN brew install yamllint shellcheck
-
-# Python tooling: uv-managed, no global pip packages (yamllint brings its own PyYAML)
-RUN brew install uv
+    && brew tap snyk/tap \
+    && brew trust snyk/tap \
+    && HOMEBREW_NO_AUTO_UPDATE=1 brew install gentleman-programming/tap/engram snyk/tap/snyk \
+    glab yamllint shellcheck uv
 
 # wheelhouse skills/agents for Claude Code (non-interactive installer; --copy so the
 # result is self-contained inside the image instead of symlinks into the download dir)
@@ -107,10 +113,9 @@ RUN curl -fsSL https://github.com/bitIO/wheelhouse/releases/latest/download/get.
 # Managed-policy memory: ~/.claude is shadowed by the compose bind mount, /etc/claude-code is not
 COPY image/CLAUDE.md image/DEV-GUIDELINES.md /etc/claude-code/
 
-COPY --chown=epam:epam docker/claude-config/ /home/epam/.claude/
-COPY --chown=epam:epam docker/claude.json /home/epam/.claude.json
-COPY --chown=epam:epam entrypoint.sh /home/epam/entrypoint.sh
-RUN chmod +x /home/epam/entrypoint.sh
+# ~/.claude and ~/.claude.json are not baked in: compose bind-mounts both from docker/,
+# and copying them here busted the layer cache on every Claude session
+COPY --chown=epam:epam --chmod=755 entrypoint.sh /home/epam/entrypoint.sh
 
 # Created as epam so the named volume mounted here starts writable
 RUN mkdir -p /home/epam/dev
@@ -132,7 +137,6 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     fzf \
     zoxide \
     && rm -rf /var/lib/apt/lists/*
-RUN chown -R epam:epam /usr/lib/node_modules
 
 USER epam
 RUN git clone --depth 1 https://github.com/ohmyzsh/ohmyzsh.git /home/epam/.oh-my-zsh \
