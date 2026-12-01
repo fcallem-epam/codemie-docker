@@ -96,6 +96,9 @@ RUN brew tap gentleman-programming/tap \
 # Linters
 RUN brew install yamllint shellcheck
 
+# Python tooling: uv-managed, no global pip packages (yamllint brings its own PyYAML)
+RUN brew install uv
+
 # wheelhouse skills/agents for Claude Code (non-interactive installer; --copy so the
 # result is self-contained inside the image instead of symlinks into the download dir)
 # ponytail: layer cache freezes the release — rebuild without cache to pick up a newer one
