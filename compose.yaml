@@ -36,8 +36,8 @@ services:
       - "${HOME}/.ssh:/home/epam/.ssh:ro"
       # Your code — host mount disabled for now so nothing in the container can delete Mac files;
       # a named volume keeps clones alive across --rm restarts instead
-      # - "${HOME}/Dev/epam:/home/epam/dev"
-      - epam-codemie-code-dev:/home/epam/dev
+      - "${HOME}/Dev/epam:/home/epam/dev"
+      # - epam-codemie-code-dev:/home/epam/dev
       # Optional mounts (gitconfig, npmrc, wakatime) are injected by start.sh
       # based on ENABLE_GITCONFIG / ENABLE_NPMRC / ENABLE_WAKATIME in .envrc
 
