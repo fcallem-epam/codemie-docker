@@ -59,6 +59,10 @@ RUN curl -fsSL https://deb.nodesource.com/setup_24.x | bash - \
     && apt-get install -y nodejs \
     && rm -rf /var/lib/apt/lists/*
 
+# Node ships corepack but does not enable it; link pnpm/yarn into /usr/bin as root,
+# since a non-root `corepack enable` fails with EACCES on /usr/bin
+RUN corepack enable
+
 # Global packages
 RUN npm i -gy npkill ntl http-server npm-check-updates @codemieai/code @anthropic-ai/claude-code@latest
 
