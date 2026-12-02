@@ -10,7 +10,9 @@ cp .envrc.example .envrc   # optional: ENABLE_* mounts and IMAGE_VARIANT
 ./start.sh                 # interactive; ./start.sh -d <name> runs detached, ./start.sh <name> reattaches
 ```
 
-`start.sh` builds the image only if it is missing. Run `./build.sh` after changing the Dockerfile or `vendor/`.
+`start.sh` builds the image only if it is missing. Run `./build.sh` after changing the Dockerfile, `vendor/` or `home/`.
+
+Editor and TUIs: `nvim` (LazyVim, config in `home/.config/nvim`), `lazygit`, `lazydocker`. `lazydocker` needs a Docker socket, which is not mounted.
 
 Requirements: Docker, and `gh` logged in on the host (`start.sh` passes `gh auth token` as `GH_TOKEN`).
 

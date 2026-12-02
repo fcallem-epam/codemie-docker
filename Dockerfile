@@ -83,7 +83,7 @@ RUN mkdir -p /etc/claude-code && chown epam:epam /etc/claude-code
 USER epam
 ENV HOME=/home/epam
 ENV AWS_PAGER=''
-ENV EDITOR=vi VISUAL=vi
+ENV EDITOR=nvim VISUAL=nvim
 WORKDIR /home/epam
 
 ENV HOMEBREW_PREFIX=/home/epam/.brew
@@ -93,8 +93,9 @@ RUN curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.s
     && NONINTERACTIVE=1 bash /tmp/brew-install.sh --path=/home/epam/.brew \
     && rm /tmp/brew-install.sh
 
-# One brew run: engram and snyk from their taps, glab, linters, and uv for Python tooling
-# (uv-managed, no global pip packages; yamllint brings its own PyYAML).
+# One brew run: engram and snyk from their taps, glab, linters, uv for Python tooling
+# (uv-managed, no global pip packages; yamllint brings its own PyYAML), and the editor/TUIs:
+# neovim (+ ripgrep, fd, tree-sitter-cli that LazyVim needs), lazygit, lazydocker.
 # ~/.brew is not a volume: the image is the only source, so add tools here to keep them.
 # Downloads go to a BuildKit cache mount (uid = epam) instead of the image.
 RUN --mount=type=cache,target=/home/epam/.cache/Homebrew,uid=1001,gid=1001 \
@@ -103,7 +104,8 @@ RUN --mount=type=cache,target=/home/epam/.cache/Homebrew,uid=1001,gid=1001 \
     && brew tap snyk/tap \
     && brew trust snyk/tap \
     && HOMEBREW_NO_AUTO_UPDATE=1 brew install gentleman-programming/tap/engram snyk/tap/snyk \
-    glab yamllint shellcheck uv
+    glab yamllint shellcheck uv \
+    neovim ripgrep fd tree-sitter-cli lazygit lazydocker
 
 # wheelhouse skills/agents for Claude Code (non-interactive installer; --copy so the
 # result is self-contained inside the image instead of symlinks into the download dir)
@@ -149,3 +151,6 @@ COPY --chown=epam:epam home/ /home/epam/
 
 # Pre-fetch the zinit plugins so the first shell start needs no network
 RUN zsh -ic exit
+
+# LazyVim (copied from home/.config/nvim): install the plugins pinned in lazy-lock.json
+RUN nvim --headless "+Lazy! restore" +qa
