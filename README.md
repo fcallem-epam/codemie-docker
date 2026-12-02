@@ -1,16 +1,41 @@
 # codemie-docker
 
-Container with Claude Code and the CodeMie CLI (`@codemieai/code`), plus gh, AWS CLI, Node 24 and Homebrew.
+Container with Claude Code and the CodeMie CLI (`@codemieai/code`), in three variants from minimal to full.
 
 ## Quick start
 
 ```bash
 cp .envrc.example .envrc   # optional: ENABLE_* mounts and IMAGE_VARIANT
-./build.sh                 # builds epam-codemie-code:developer (or: ./build.sh bare)
+./build.sh                 # builds epam-codemie-code:full (or: ./build.sh minimal|dev)
 ./start.sh                 # interactive; ./start.sh -d <name> runs detached, ./start.sh <name> reattaches
 ```
 
-`start.sh` builds the image only if it is missing. Run `./build.sh` after changing the Dockerfile, `vendor/` or `home/`.
+`start.sh` runs the variant in `IMAGE_VARIANT` (default `full`) and builds it only if it is missing. Run `./build.sh <variant>` after changing the Dockerfile, `packages/`, `vendor/` or `home/`.
+
+## Variants
+
+Each variant contains the previous one. Sizes are uncompressed, as `docker images` shows them.
+
+| Variant | Size | Adds |
+|---|---|---|
+| `minimal` | ~1.7 GB | Ubuntu 24.04, Node 24, CodeMie CLI, Claude Code, git, ssh, zsh, `vi` |
+| `dev` | ~2.5 GB | Neovim with LazyVim (config in `home/.config/nvim`, plugins and tree-sitter parsers preinstalled), lazygit, direnv, ripgrep, fd, jq, gcc |
+| `full` | ~4.4 GB | gh, AWS CLI, Homebrew with engram, snyk, glab, yamllint, shellcheck, uv and lazydocker, npkill/ntl/http-server/npm-check-updates, wheelhouse skills, oh-my-zsh + powerlevel10k + zinit, fzf, zoxide and the dotfiles in `home/` |
+
+`lazydocker` needs a Docker socket, which is not mounted.
+
+### Adding tools
+
+List them in `packages/`, one per line (`#` comments allowed), and rebuild:
+
+| File | Variant | Installed with |
+|---|---|---|
+| `packages/dev.apt` | dev (and full) | `apt-get` |
+| `packages/full.apt` | full | `apt-get` |
+| `packages/full.brew` | full | `brew`; write tap formulae as `owner/tap/formula`, the tap is added and trusted for you |
+| `packages/full.npm` | full | `npm i -g` |
+
+Tools that are not in Ubuntu's apt, or are too old there, are downloaded as release binaries in the Dockerfile's `dev` stage (Neovim, lazygit and tree-sitter; their versions are build args).
 
 ## Claude Code version
 
@@ -24,8 +49,6 @@ export CLAUDE_CODE_VERSION=2.1.334   # in .envrc
 ```
 
 The pinned image disables the auto-updater and `start.sh` stops mounting the two volumes. Unset the variable and rebuild to go back to self-updates.
-
-Editor and TUIs: `nvim` (LazyVim, config in `home/.config/nvim`), `lazygit`, `lazydocker`. `lazydocker` needs a Docker socket, which is not mounted.
 
 Requirements: Docker, and `gh` logged in on the host (`start.sh` passes `gh auth token` as `GH_TOKEN`).
 
@@ -49,7 +72,7 @@ No ports are published. Browser callbacks cannot reach the container, so paste t
 
 - **CodeMie SSO:** `codemie profile login`, sign in in your browser, then paste the URL it fails to load into the terminal.
 - **MCP servers via `codemie mcp-proxy`:** start Claude with `MCP_TIMEOUT=180000 claude`, use the server, then in another shell run `codemie mcp-auth` and paste the URL. You have 2 minutes.
-- **AWS SSO:** `aws sso login` always uses the device-code flow.
+- **AWS SSO** (full only): `aws sso login` always uses the device-code flow.
 
 ## Unreleased codemie-code build (`vendor/`)
 
