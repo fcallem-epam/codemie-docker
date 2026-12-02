@@ -2,10 +2,10 @@
 set -e
 cd "$(dirname "$0")"
 
-VARIANT="${1:-developer}"
+VARIANT="${1:-full}"
 case "$VARIANT" in
-  bare|developer) ;;
-  *) echo "ERROR: usage: ./build.sh [bare|developer]"; exit 1 ;;
+  minimal|dev|full) ;;
+  *) echo "ERROR: usage: ./build.sh [minimal|dev|full]"; exit 1 ;;
 esac
 
 # Fresh clones have no Claude config (docker/ is gitignored): start from an empty one

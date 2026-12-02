@@ -32,7 +32,7 @@ fi
 # Create a bind-mounted code dir as the current user (Docker would create it as root)
 case "${CODE_DIR:-}" in /*) mkdir -p "$CODE_DIR" ;; esac
 
-export IMAGE_VARIANT="${IMAGE_VARIANT:-developer}"
+export IMAGE_VARIANT="${IMAGE_VARIANT:-full}"
 
 docker image inspect "epam-codemie-code:${IMAGE_VARIANT}" >/dev/null 2>&1 || ./build.sh "$IMAGE_VARIANT"
 

@@ -1,0 +1,3 @@
+# Extra apt packages for the full image, one per line (# comments allowed).
+fzf
+zoxide

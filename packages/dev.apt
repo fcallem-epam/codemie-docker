@@ -1,0 +1,10 @@
+# apt packages for the dev and full images, one per line (# comments allowed).
+# Tools not in Ubuntu 24.04's apt, or too old there, are downloaded in the Dockerfile's dev stage.
+direnv
+jq
+ripgrep
+fd-find
+unzip
+# LazyVim: tree-sitter compiles parsers with the C compiler
+gcc
+libc6-dev

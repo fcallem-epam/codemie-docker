@@ -1,0 +1,9 @@
+# Homebrew formulae for the full image, one per line (# comments allowed).
+# Write tap formulae as owner/tap/formula: the tap is added and trusted automatically.
+gentleman-programming/tap/engram
+snyk/tap/snyk
+glab
+yamllint
+shellcheck
+uv
+lazydocker
