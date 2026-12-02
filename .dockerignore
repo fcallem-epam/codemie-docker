@@ -1,3 +1,5 @@
-docker/*
-!docker/claude-config
-!docker/claude.json
+# Only Dockerfile, image/, home/, vendor/ and entrypoint.sh are used by the build
+.git
+docker/
+managed-settings/
+.envrc

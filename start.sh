@@ -29,6 +29,9 @@ if [ -f .envrc ] && command -v direnv &>/dev/null; then
   eval "$(direnv export bash 2>/dev/null)" || source .envrc 2>/dev/null || true
 fi
 
+# Create a bind-mounted code dir as the current user (Docker would create it as root)
+case "${CODE_DIR:-}" in /*) mkdir -p "$CODE_DIR" ;; esac
+
 export IMAGE_VARIANT="${IMAGE_VARIANT:-developer}"
 
 docker image inspect "epam-codemie-code:${IMAGE_VARIANT}" >/dev/null 2>&1 || ./build.sh "$IMAGE_VARIANT"
@@ -60,6 +63,13 @@ if [ "${ENABLE_MANAGED_SETTINGS:-false}" = "true" ]; then
   fi
   OPTIONAL_VOLS+=(-v "$(pwd)/managed-settings/managed-settings.json:/etc/claude-code/managed-settings.json:ro")
   [ -f managed-settings/managed-settings.version ] && OPTIONAL_VOLS+=(-v "$(pwd)/managed-settings/managed-settings.version:/etc/claude-code/managed-settings.version:ro")
+fi
+
+# Unpinned Claude updates itself: keep its versions and launcher across --rm restarts.
+# Named volumes start as a copy of the image's files.
+# shortcut: anything later baked into ~/.local/bin is hidden by the volume; `docker volume rm epam-codemie-claude-bin` to reseed
+if [ -z "$(docker image inspect -f '{{index .Config.Labels "claude-code.pinned"}}' "epam-codemie-code:${IMAGE_VARIANT}")" ]; then
+  OPTIONAL_VOLS+=(-v epam-codemie-claude-bin:/home/epam/.local/bin -v epam-codemie-claude-versions:/home/epam/.local/share/claude)
 fi
 
 RUN_ARGS=()

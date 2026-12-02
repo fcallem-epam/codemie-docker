@@ -1,0 +1,11 @@
+{
+  "extras": [
+    "lazyvim.plugins.extras.ai.claudecode",
+    "lazyvim.plugins.extras.lang.markdown",
+    "lazyvim.plugins.extras.lang.typescript.biome"
+  ],
+  "news": {
+    "NEWS.md": "11866"
+  },
+  "version": 8
+}
