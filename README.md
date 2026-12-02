@@ -18,9 +18,9 @@ Each variant contains the previous one. Sizes are uncompressed, as `docker image
 
 | Variant | Size | Adds |
 |---|---|---|
-| `minimal` | ~1.7 GB | Ubuntu 24.04, Node 24, CodeMie CLI, Claude Code, git, ssh, zsh, `vi` |
-| `dev` | ~2.5 GB | Neovim with LazyVim (config in `home/.config/nvim`, plugins and tree-sitter parsers preinstalled), lazygit, direnv, ripgrep, fd, jq, gcc |
-| `full` | ~4.4 GB | gh, AWS CLI, Homebrew with engram, snyk, glab, yamllint, shellcheck, uv and lazydocker, npkill/ntl/http-server/npm-check-updates, wheelhouse skills, oh-my-zsh + powerlevel10k + zinit, fzf, zoxide and the dotfiles in `home/` |
+| `minimal` | 1.7 GB | Ubuntu 24.04, Node 24, CodeMie CLI, Claude Code, git, ssh, zsh, `vi` |
+| `dev` | 2.45 GB | Neovim with LazyVim (config in `home/.config/nvim`, plugins and tree-sitter parsers preinstalled), lazygit, direnv, ripgrep, fd, jq, gcc |
+| `full` | 4.38 GB | gh, AWS CLI, Homebrew with engram, snyk, glab, yamllint, shellcheck, uv and lazydocker, npkill/ntl/http-server/npm-check-updates, wheelhouse skills, oh-my-zsh + powerlevel10k + zinit, fzf, zoxide and the dotfiles in `home/` |
 
 `lazydocker` needs a Docker socket, which is not mounted.
 
