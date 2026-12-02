@@ -1,28 +1,128 @@
-FROM --platform=linux/amd64 ubuntu:24.04 AS bare
+# Three images, each built on the previous one: minimal → dev → full.
+# Extra packages for dev and full are listed in packages/ (see README).
+
+FROM --platform=linux/amd64 ubuntu:24.04 AS minimal
 
 ENV DEBIAN_FRONTEND=noninteractive
 
 # Base tools (sudo must be installed before useradd touches /etc/sudoers)
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    build-essential \
     ca-certificates \
     curl \
-    direnv \
     git \
-    jq \
     openssh-client \
-    unzip \
     vim-tiny \
     zsh \
-    gnupg \
     sudo \
     && rm -rf /var/lib/apt/lists/*
 
-# Create the non-root user brew requires
+# Create the non-root user
 # Sudo is scoped to only what's needed at runtime: writing managed-settings
 # FIXME: regular users are not supposed to modify them
 RUN useradd -m -s /usr/bin/zsh epam \
     && echo 'epam ALL=(ALL) NOPASSWD: /usr/bin/tee /etc/claude-code/*' >> /etc/sudoers
+
+# Node.js 24
+RUN curl -fsSL https://deb.nodesource.com/setup_24.x | bash - \
+    && apt-get install -y nodejs \
+    && rm -rf /var/lib/apt/lists/*
+
+# Node ships corepack but does not enable it; link pnpm/yarn into /usr/bin as root,
+# since a non-root `corepack enable` fails with EACCES on /usr/bin
+RUN corepack enable
+
+# codemie-code, in one layer so nothing is stored twice:
+# - an unreleased codemie-code build in vendor/*.tgz replaces the npm one (see README)
+# - codemie-opencode ships musl/baseline variants its launcher never picks (~440MB)
+# - chown here, not in a later layer, so epam can `npm i -g` without a copy of every file
+# - the npm cache lives in a BuildKit cache mount, not in the image
+RUN --mount=type=bind,source=vendor,target=/tmp/vendor \
+    --mount=type=cache,target=/root/.npm \
+    CODEMIE="$(ls /tmp/vendor/*.tgz 2>/dev/null || echo @codemieai/code)" \
+    && npm i -gy $CODEMIE \
+    && find /usr/lib/node_modules/@codemieai/code/node_modules/@codemieai -maxdepth 1 \
+    \( -name 'codemie-opencode-*-musl' -o -name 'codemie-opencode-*-baseline' \) -exec rm -rf {} + \
+    && chown -R epam:epam /usr/lib/node_modules
+
+# managed-settings dir — created as root, owned by epam (still root here)
+RUN mkdir -p /etc/claude-code && chown epam:epam /etc/claude-code
+
+USER epam
+ENV HOME=/home/epam
+ENV EDITOR=vi VISUAL=vi
+WORKDIR /home/epam
+
+# Managed-policy memory: ~/.claude is shadowed by the compose bind mount, /etc/claude-code is not
+COPY image/CLAUDE.md image/DEV-GUIDELINES.md /etc/claude-code/
+
+# ~/.claude and ~/.claude.json are not baked in: compose bind-mounts both from docker/,
+# and copying them here busted the layer cache on every Claude session
+COPY --chown=epam:epam --chmod=755 entrypoint.sh /home/epam/entrypoint.sh
+
+# Created as epam so the named volume mounted here starts writable
+RUN mkdir -p /home/epam/dev
+
+# Optional personal configs — mount at runtime via compose.yaml, not baked in:
+#   ~/.gitconfig   → -v ~/.gitconfig:/home/epam/.gitconfig:ro
+#   ~/.npmrc       → -v ~/.npmrc:/home/epam/.npmrc:ro
+#   ~/.wakatime.cfg → -v ~/.wakatime.cfg:/home/epam/.wakatime.cfg:ro
+
+# Without a ~/.zshrc, zsh opens its new-user setup wizard on every start
+RUN echo '# minimal image: no shell setup' > /home/epam/.zshrc
+
+# Claude Code, native installer (it self-updates; start.sh keeps its files in volumes).
+# CLAUDE_CODE_VERSION=x.y.z pins it instead: no self-updates, start.sh mounts no volumes.
+ARG CLAUDE_CODE_VERSION=
+LABEL claude-code.pinned=${CLAUDE_CODE_VERSION}
+ENV DISABLE_AUTOUPDATER=${CLAUDE_CODE_VERSION:+1}
+ENV PATH="/home/epam/.local/bin:${PATH}"
+RUN curl -fsSL https://claude.ai/install.sh | bash -s -- ${CLAUDE_CODE_VERSION}
+
+WORKDIR /home/epam/dev/
+ENTRYPOINT ["/home/epam/entrypoint.sh"]
+
+FROM minimal AS dev
+
+USER root
+RUN --mount=type=bind,source=packages,target=/tmp/packages \
+    apt-get update && apt-get install -y --no-install-recommends \
+    $(sed 's/#.*//' /tmp/packages/dev.apt) \
+    && rm -rf /var/lib/apt/lists/* \
+    && ln -s /usr/bin/fdfind /usr/local/bin/fd
+
+# Not in Ubuntu 24.04's apt, or too old for LazyVim there: release binaries.
+# Into /usr/local/bin, not ~/.local/bin, which start.sh shadows with a volume.
+ARG NVIM_VERSION=0.12.7
+ARG LAZYGIT_VERSION=0.66.3
+ARG TREE_SITTER_VERSION=0.27.2
+RUN curl -fsSL "https://github.com/neovim/neovim/releases/download/v${NVIM_VERSION}/nvim-linux-x86_64.tar.gz" \
+    | tar -xz -C /opt \
+    && ln -s /opt/nvim-linux-x86_64/bin/nvim /usr/local/bin/nvim \
+    && curl -fsSL "https://github.com/jesseduffield/lazygit/releases/download/v${LAZYGIT_VERSION}/lazygit_${LAZYGIT_VERSION}_linux_x86_64.tar.gz" \
+    | tar -xz -C /usr/local/bin lazygit \
+    && curl -fsSL "https://github.com/tree-sitter/tree-sitter/releases/download/v${TREE_SITTER_VERSION}/tree-sitter-linux-x64.gz" \
+    | gunzip > /usr/local/bin/tree-sitter \
+    && chmod +x /usr/local/bin/tree-sitter
+
+USER epam
+ENV EDITOR=nvim VISUAL=nvim
+
+RUN printf '%s\n' 'eval "$(direnv hook zsh)"' 'alias vim=nvim' > /home/epam/.zshrc
+
+# LazyVim: install the plugins pinned in lazy-lock.json
+COPY --chown=epam:epam home/.config/nvim/ /home/epam/.config/nvim/
+# ~/.cache/nvim only holds the parser sources tree-sitter already compiled
+RUN nvim --headless "+Lazy! restore" +qa && rm -rf /home/epam/.cache/nvim
+
+FROM dev AS full
+
+USER root
+RUN --mount=type=bind,source=packages,target=/tmp/packages \
+    apt-get update && apt-get install -y --no-install-recommends \
+    build-essential \
+    gnupg \
+    $(sed 's/#.*//' /tmp/packages/full.apt) \
+    && rm -rf /var/lib/apt/lists/*
 
 # AWS CLI v2
 RUN curl -fsSL "https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip" -o /tmp/awscli.zip \
@@ -54,38 +154,16 @@ RUN curl -fsSL https://cli.github.com/packages/githubcli-archive-keyring.gpg \
     && apt-get update && apt-get install -y gh \
     && rm -rf /var/lib/apt/lists/*
 
-# Node.js 24
-RUN curl -fsSL https://deb.nodesource.com/setup_24.x | bash - \
-    && apt-get install -y nodejs \
-    && rm -rf /var/lib/apt/lists/*
-
-# Node ships corepack but does not enable it; link pnpm/yarn into /usr/bin as root,
-# since a non-root `corepack enable` fails with EACCES on /usr/bin
-RUN corepack enable
-
-# Global packages, in one layer so nothing is stored twice:
-# - an unreleased codemie-code build in vendor/*.tgz replaces the npm one (see README)
-# - codemie-opencode ships musl/baseline variants its launcher never picks (~440MB)
-# - chown here, not in a later layer, so epam can `npm i -g` without a 1.7GB copy
-# - the npm cache lives in a BuildKit cache mount, not in the image
-RUN --mount=type=bind,source=vendor,target=/tmp/vendor \
+# Extra global npm packages. Only the new package dirs (still owned by root) are
+# chowned: chowning codemie again would store a second copy of it in this layer.
+RUN --mount=type=bind,source=packages,target=/tmp/packages \
     --mount=type=cache,target=/root/.npm \
-    CODEMIE="$(ls /tmp/vendor/*.tgz 2>/dev/null || echo @codemieai/code)" \
-    && npm i -gy npkill ntl http-server npm-check-updates $CODEMIE \
-    && find /usr/lib/node_modules/@codemieai/code/node_modules/@codemieai -maxdepth 1 \
-    \( -name 'codemie-opencode-*-musl' -o -name 'codemie-opencode-*-baseline' \) -exec rm -rf {} + \
-    && chown -R epam:epam /usr/lib/node_modules
+    npm i -gy $(sed 's/#.*//' /tmp/packages/full.npm) \
+    && find /usr/lib/node_modules -mindepth 1 -maxdepth 2 -user root -exec chown -R epam:epam {} +
 
-# managed-settings dir — created as root, owned by epam (still root here)
-RUN mkdir -p /etc/claude-code && chown epam:epam /etc/claude-code
-
-# Switch to non-root — Homebrew refuses to run as root
+# Homebrew refuses to run as root
 USER epam
-ENV HOME=/home/epam
 ENV AWS_PAGER=''
-ENV EDITOR=nvim VISUAL=nvim
-WORKDIR /home/epam
-
 ENV HOMEBREW_PREFIX=/home/epam/.brew
 ENV PATH="/home/epam/.brew/bin:/home/epam/.brew/sbin:${PATH}"
 
@@ -93,72 +171,29 @@ RUN curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.s
     && NONINTERACTIVE=1 bash /tmp/brew-install.sh --path=/home/epam/.brew \
     && rm /tmp/brew-install.sh
 
-# One brew run: engram and snyk from their taps, glab, linters, uv for Python tooling
-# (uv-managed, no global pip packages; yamllint brings its own PyYAML), and the editor/TUIs:
-# neovim (+ ripgrep, fd, tree-sitter-cli that LazyVim needs), lazygit, lazydocker.
-# ~/.brew is not a volume: the image is the only source, so add tools here to keep them.
+# One brew run for packages/full.brew; owner/tap/formula entries get their tap added and trusted.
+# ~/.brew is not a volume: the image is the only source, so add tools to the list to keep them.
 # Downloads go to a BuildKit cache mount (uid = epam) instead of the image.
-RUN --mount=type=cache,target=/home/epam/.cache/Homebrew,uid=1001,gid=1001 \
-    brew tap gentleman-programming/tap \
-    && brew trust gentleman-programming/tap \
-    && brew tap snyk/tap \
-    && brew trust snyk/tap \
-    && HOMEBREW_NO_AUTO_UPDATE=1 brew install gentleman-programming/tap/engram snyk/tap/snyk \
-    glab yamllint shellcheck uv \
-    neovim ripgrep fd tree-sitter-cli lazygit lazydocker
+RUN --mount=type=bind,source=packages,target=/tmp/packages \
+    --mount=type=cache,target=/home/epam/.cache/Homebrew,uid=1001,gid=1001 \
+    FORMULAE="$(sed 's/#.*//' /tmp/packages/full.brew)" \
+    && for TAP in $(printf '%s\n' $FORMULAE | grep '/.*/' | sed 's|/[^/]*$||' | sort -u); do \
+    brew tap "$TAP" && brew trust "$TAP" || exit 1; \
+    done \
+    && HOMEBREW_NO_AUTO_UPDATE=1 brew install $FORMULAE
 
 # wheelhouse skills/agents for Claude Code (non-interactive installer; --copy so the
 # result is self-contained inside the image instead of symlinks into the download dir)
 # ponytail: layer cache freezes the release — rebuild without cache to pick up a newer one
 RUN curl -fsSL https://github.com/bitIO/wheelhouse/releases/latest/download/get.sh | bash -s -- --claude --copy
 
-# Managed-policy memory: ~/.claude is shadowed by the compose bind mount, /etc/claude-code is not
-COPY image/CLAUDE.md image/DEV-GUIDELINES.md /etc/claude-code/
-
-# ~/.claude and ~/.claude.json are not baked in: compose bind-mounts both from docker/,
-# and copying them here busted the layer cache on every Claude session
-COPY --chown=epam:epam --chmod=755 entrypoint.sh /home/epam/entrypoint.sh
-
-# Created as epam so the named volume mounted here starts writable
-RUN mkdir -p /home/epam/dev
-WORKDIR /home/epam/dev/
-
-# Optional personal configs — mount at runtime via compose.yaml, not baked in:
-#   ~/.gitconfig   → -v ~/.gitconfig:/home/epam/.gitconfig:ro
-#   ~/.npmrc       → -v ~/.npmrc:/home/epam/.npmrc:ro
-#   ~/.wakatime.cfg → -v ~/.wakatime.cfg:/home/epam/.wakatime.cfg:ro
-
-RUN echo 'eval "$(direnv hook zsh)"' > /home/epam/.zshrc
-
-# Claude Code, native installer (it self-updates; start.sh keeps its files in volumes).
-# CLAUDE_CODE_VERSION=x.y.z pins it instead: no self-updates, start.sh mounts no volumes.
-ARG CLAUDE_CODE_VERSION=
-LABEL claude-code.pinned=${CLAUDE_CODE_VERSION}
-ENV DISABLE_AUTOUPDATER=${CLAUDE_CODE_VERSION:+1}
-ENV PATH="/home/epam/.local/bin:${PATH}"
-RUN curl -fsSL https://claude.ai/install.sh | bash -s -- ${CLAUDE_CODE_VERSION}
-
-ENTRYPOINT ["/home/epam/entrypoint.sh"]
-
-FROM bare AS developer
-
-USER root
-RUN apt-get update && apt-get install -y --no-install-recommends \
-    fzf \
-    zoxide \
-    && rm -rf /var/lib/apt/lists/*
-
-USER epam
 RUN git clone --depth 1 https://github.com/ohmyzsh/ohmyzsh.git /home/epam/.oh-my-zsh \
     && git clone --depth 1 https://github.com/romkatv/powerlevel10k.git /home/epam/.oh-my-zsh/custom/themes/powerlevel10k \
     && git clone --depth 1 --branch 0.44.1 https://github.com/junegunn/fzf.git /home/epam/.fzf \
     && git clone --depth 1 https://github.com/zdharma-continuum/zinit.git /home/epam/.local/share/zinit/zinit.git
 
-# Extension point: dotfiles dropped in home/ land in $HOME
+# Extension point: dotfiles dropped in home/ land in $HOME (replaces dev's ~/.zshrc)
 COPY --chown=epam:epam home/ /home/epam/
 
 # Pre-fetch the zinit plugins so the first shell start needs no network
 RUN zsh -ic exit
-
-# LazyVim (copied from home/.config/nvim): install the plugins pinned in lazy-lock.json
-RUN nvim --headless "+Lazy! restore" +qa

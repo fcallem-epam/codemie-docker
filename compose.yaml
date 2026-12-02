@@ -1,9 +1,9 @@
 services:
   claude:
-    image: "epam-codemie-code:${IMAGE_VARIANT:-developer}"
+    image: "epam-codemie-code:${IMAGE_VARIANT:-full}"
     build:
       context: .
-      target: "${IMAGE_VARIANT:-developer}"
+      target: "${IMAGE_VARIANT:-full}"
     platform: linux/amd64
     pull_policy: never
     stdin_open: true

@@ -3,7 +3,8 @@ set -e
 
 export PATH="/home/epam/.brew/bin:/home/epam/.brew/sbin:${PATH}"
 
-if [ -z "${GH_TOKEN}" ]; then
+# Only the full image has gh and brew, which use the token
+if command -v gh >/dev/null && [ -z "${GH_TOKEN}" ]; then
   echo "ERROR: GH_TOKEN is required. Run: ./start.sh (it injects it automatically)"
   exit 1
 fi

@@ -1,0 +1,5 @@
+# Extra global npm packages for the full image, one per line (# comments allowed).
+npkill
+ntl
+http-server
+npm-check-updates
