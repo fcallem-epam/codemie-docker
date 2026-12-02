@@ -33,7 +33,7 @@ services:
       # - "./docker/claude-sessions:/home/epam/.claude/projects"
       # SSH keys for git push over SSH
       - "${HOME}/.ssh:/home/epam/.ssh:ro"
-      # Your code: named volume by default (nothing on the host can be touched).
+      # Your code: named volume by default
       # Set CODE_DIR in .envrc to an absolute host path to bind-mount it instead (read-write!).
       - "${CODE_DIR:-epam-codemie-code-dev}:/home/epam/dev"
       # Optional mounts (gitconfig, npmrc, wakatime) are injected by start.sh
