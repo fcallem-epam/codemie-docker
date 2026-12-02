@@ -18,5 +18,8 @@
 # Absolute path only. Unset = isolated named volume.
 # export CODE_DIR="${HOME}/Dev/epam"
 
+# Pin Claude Code to this version, baked into the image (no self-updates). Rebuild after changing it.
+# export CLAUDE_CODE_VERSION=2.1.334
+
 # Image variant to build/run: developer (zsh + dev tools) or bare
 IMAGE_VARIANT=developer  # or bare

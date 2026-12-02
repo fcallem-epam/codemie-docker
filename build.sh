@@ -12,5 +12,7 @@ esac
 mkdir -p docker/claude-config
 [ -f docker/claude.json ] || echo '{}' > docker/claude.json
 
-docker build --target "$VARIANT" -t "epam-codemie-code:$VARIANT" .
+# CLAUDE_CODE_VERSION (from .envrc) pins Claude Code; unset = latest, self-updating
+docker build --target "$VARIANT" -t "epam-codemie-code:$VARIANT" \
+  --build-arg "CLAUDE_CODE_VERSION=${CLAUDE_CODE_VERSION:-}" .
 echo "Built: epam-codemie-code:$VARIANT"

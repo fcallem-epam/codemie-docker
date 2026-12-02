@@ -65,6 +65,13 @@ if [ "${ENABLE_MANAGED_SETTINGS:-false}" = "true" ]; then
   [ -f managed-settings/managed-settings.version ] && OPTIONAL_VOLS+=(-v "$(pwd)/managed-settings/managed-settings.version:/etc/claude-code/managed-settings.version:ro")
 fi
 
+# Unpinned Claude updates itself: keep its versions and launcher across --rm restarts.
+# Named volumes start as a copy of the image's files.
+# shortcut: anything later baked into ~/.local/bin is hidden by the volume; `docker volume rm epam-codemie-claude-bin` to reseed
+if [ -z "$(docker image inspect -f '{{index .Config.Labels "claude-code.pinned"}}' "epam-codemie-code:${IMAGE_VARIANT}")" ]; then
+  OPTIONAL_VOLS+=(-v epam-codemie-claude-bin:/home/epam/.local/bin -v epam-codemie-claude-versions:/home/epam/.local/share/claude)
+fi
+
 RUN_ARGS=()
 [ -n "$NAME" ] && RUN_ARGS+=(--name "$NAME")
 [ "$DETACH" = true ] && RUN_ARGS+=(-d)

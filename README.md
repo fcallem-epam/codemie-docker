@@ -12,6 +12,19 @@ cp .envrc.example .envrc   # optional: ENABLE_* mounts and IMAGE_VARIANT
 
 `start.sh` builds the image only if it is missing. Run `./build.sh` after changing the Dockerfile, `vendor/` or `home/`.
 
+## Claude Code version
+
+By default Claude Code updates itself, as on the host: it downloads new releases in the background and asks you to `/restart`. The updates live in the named volumes `epam-codemie-claude-bin` and `epam-codemie-claude-versions`, so they survive `--rm` restarts and image rebuilds.
+
+To pin the version to the image instead, so it cannot change at runtime:
+
+```bash
+export CLAUDE_CODE_VERSION=2.1.334   # in .envrc
+./build.sh
+```
+
+The pinned image disables the auto-updater and `start.sh` stops mounting the two volumes. Unset the variable and rebuild to go back to self-updates.
+
 Editor and TUIs: `nvim` (LazyVim, config in `home/.config/nvim`), `lazygit`, `lazydocker`. `lazydocker` needs a Docker socket, which is not mounted.
 
 Requirements: Docker, and `gh` logged in on the host (`start.sh` passes `gh auth token` as `GH_TOKEN`).

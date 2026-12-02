@@ -71,7 +71,7 @@ RUN corepack enable
 RUN --mount=type=bind,source=vendor,target=/tmp/vendor \
     --mount=type=cache,target=/root/.npm \
     CODEMIE="$(ls /tmp/vendor/*.tgz 2>/dev/null || echo @codemieai/code)" \
-    && npm i -gy npkill ntl http-server npm-check-updates $CODEMIE @anthropic-ai/claude-code@latest \
+    && npm i -gy npkill ntl http-server npm-check-updates $CODEMIE \
     && find /usr/lib/node_modules/@codemieai/code/node_modules/@codemieai -maxdepth 1 \
     \( -name 'codemie-opencode-*-musl' -o -name 'codemie-opencode-*-baseline' \) -exec rm -rf {} + \
     && chown -R epam:epam /usr/lib/node_modules
@@ -129,6 +129,14 @@ WORKDIR /home/epam/dev/
 #   ~/.wakatime.cfg → -v ~/.wakatime.cfg:/home/epam/.wakatime.cfg:ro
 
 RUN echo 'eval "$(direnv hook zsh)"' > /home/epam/.zshrc
+
+# Claude Code, native installer (it self-updates; start.sh keeps its files in volumes).
+# CLAUDE_CODE_VERSION=x.y.z pins it instead: no self-updates, start.sh mounts no volumes.
+ARG CLAUDE_CODE_VERSION=
+LABEL claude-code.pinned=${CLAUDE_CODE_VERSION}
+ENV DISABLE_AUTOUPDATER=${CLAUDE_CODE_VERSION:+1}
+ENV PATH="/home/epam/.local/bin:${PATH}"
+RUN curl -fsSL https://claude.ai/install.sh | bash -s -- ${CLAUDE_CODE_VERSION}
 
 ENTRYPOINT ["/home/epam/entrypoint.sh"]
 
