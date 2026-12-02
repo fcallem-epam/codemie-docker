@@ -33,6 +33,11 @@ fi
 case "${CODE_DIR:-}" in /*) mkdir -p "$CODE_DIR" ;; esac
 
 export IMAGE_VARIANT="${IMAGE_VARIANT:-full}"
+# Old names from before the minimal/dev/full split: otherwise a stale :developer image would run
+case "$IMAGE_VARIANT" in
+  developer) echo "==> IMAGE_VARIANT=developer is now 'full'; update your .envrc"; IMAGE_VARIANT=full ;;
+  bare) echo "==> IMAGE_VARIANT=bare is now 'minimal'; update your .envrc"; IMAGE_VARIANT=minimal ;;
+esac
 
 docker image inspect "epam-codemie-code:${IMAGE_VARIANT}" >/dev/null 2>&1 || ./build.sh "$IMAGE_VARIANT"
 
