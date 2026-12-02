@@ -14,5 +14,9 @@
 # Lets you tweak managed settings without rebuilding.
 # export ENABLE_MANAGED_SETTINGS=true
 
+# Bind-mount a host folder as ~/dev (read-write: the container can delete its files).
+# Absolute path only. Unset = isolated named volume.
+# export CODE_DIR="${HOME}/Dev/epam"
+
 # Image variant to build/run: developer (zsh + dev tools) or bare
 IMAGE_VARIANT=developer  # or bare

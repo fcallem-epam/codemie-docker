@@ -22,7 +22,7 @@ Requirements: Docker, and `gh` logged in on the host (`start.sh` passes `gh auth
 | `docker/claude.json` | `~/.claude.json` | Theme, trust, onboarding state |
 | `docker/engram/`, `docker/direnv/` | `~/.engram`, direnv state | Persist across `--rm` restarts |
 | `~/.aws`, `~/.ssh` | same | Read-only, except `~/.aws/sso` (token cache) |
-| named volume `epam-codemie-code-dev` | `~/dev` | Clone repos here. Your host code folder is **not** mounted |
+| named volume `epam-codemie-code-dev`, or `CODE_DIR` | `~/dev` | Clone repos here. By default your host code folder is **not** mounted. If you set `CODE_DIR` in `.envrc` to an absolute path, that folder is mounted read-write and anything in the container can modify or delete its files |
 
 `docker/` is gitignored: it holds your personal config and state.
 

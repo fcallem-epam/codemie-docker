@@ -29,6 +29,9 @@ if [ -f .envrc ] && command -v direnv &>/dev/null; then
   eval "$(direnv export bash 2>/dev/null)" || source .envrc 2>/dev/null || true
 fi
 
+# Create a bind-mounted code dir as the current user (Docker would create it as root)
+case "${CODE_DIR:-}" in /*) mkdir -p "$CODE_DIR" ;; esac
+
 export IMAGE_VARIANT="${IMAGE_VARIANT:-developer}"
 
 docker image inspect "epam-codemie-code:${IMAGE_VARIANT}" >/dev/null 2>&1 || ./build.sh "$IMAGE_VARIANT"
