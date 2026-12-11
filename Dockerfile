@@ -34,7 +34,7 @@ RUN corepack enable
 # codemie-code, in one layer so nothing is stored twice:
 # - an unreleased codemie-code build in vendor/*.tgz replaces the npm one (see README)
 # - codemie-opencode ships musl/baseline variants its launcher never picks (~440MB)
-# - chown here, not in a later layer, so epam can `npm i -g` without a copy of every file
+# - chown here, not in a later layer, so epam owns it without a copy of every file
 # - the npm cache lives in a BuildKit cache mount, not in the image
 RUN --mount=type=bind,source=vendor,target=/tmp/vendor \
     --mount=type=cache,target=/root/.npm \
@@ -75,7 +75,9 @@ RUN echo '# minimal image: no shell setup' > /home/epam/.zshrc
 ARG CLAUDE_CODE_VERSION=
 LABEL claude-code.pinned=${CLAUDE_CODE_VERSION}
 ENV DISABLE_AUTOUPDATER=${CLAUDE_CODE_VERSION:+1}
-ENV PATH="/home/epam/.local/bin:${PATH}"
+# npm/pnpm global installs go to epam's home: /usr/bin, where npm links bins by default, is root's
+ENV NPM_CONFIG_PREFIX=/home/epam/.npm-global PNPM_HOME=/home/epam/.local/share/pnpm
+ENV PATH="/home/epam/.local/bin:/home/epam/.npm-global/bin:/home/epam/.local/share/pnpm/bin:${PATH}"
 RUN curl -fsSL https://claude.ai/install.sh | bash -s -- ${CLAUDE_CODE_VERSION}
 
 WORKDIR /home/epam/dev/
@@ -156,15 +158,14 @@ RUN curl -fsSL https://cli.github.com/packages/githubcli-archive-keyring.gpg \
     && apt-get update && apt-get install -y gh \
     && rm -rf /var/lib/apt/lists/*
 
-# Extra global npm packages. Only the new package dirs (still owned by root) are
-# chowned: chowning codemie again would store a second copy of it in this layer.
-RUN --mount=type=bind,source=packages,target=/tmp/packages \
-    --mount=type=cache,target=/root/.npm \
-    npm i -gy $(sed 's/#.*//' /tmp/packages/full.npm) \
-    && find /usr/lib/node_modules -mindepth 1 -maxdepth 2 -user root -exec chown -R epam:epam {} +
-
 # Homebrew refuses to run as root
 USER epam
+
+# Extra global npm packages, as epam into ~/.npm-global; npm's cache stays out of the image
+RUN --mount=type=bind,source=packages,target=/tmp/packages \
+    --mount=type=cache,target=/home/epam/.npm,uid=1001,gid=1001 \
+    npm i -gy $(sed 's/#.*//' /tmp/packages/full.npm)
+
 ENV AWS_PAGER=''
 ENV HOMEBREW_PREFIX=/home/epam/.brew
 ENV PATH="/home/epam/.brew/bin:/home/epam/.brew/sbin:${PATH}"
