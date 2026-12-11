@@ -111,8 +111,10 @@ RUN printf '%s\n' 'eval "$(direnv hook zsh)"' 'alias vim=nvim' > /home/epam/.zsh
 
 # LazyVim: install the plugins pinned in lazy-lock.json
 COPY --chown=epam:epam home/.config/nvim/ /home/epam/.config/nvim/
-# ~/.cache/nvim only holds the parser sources tree-sitter already compiled
-RUN nvim --headless "+Lazy! restore" +qa && rm -rf /home/epam/.cache/nvim
+# Parser installs are async: wait for them, or +qa leaves them writing into ~/.cache/nvim while rm runs
+RUN nvim --headless "+Lazy! restore" \
+      "+lua require('nvim-treesitter').install(LazyVim.opts('nvim-treesitter').ensure_installed):wait(600000)" +qa \
+    && rm -rf /home/epam/.cache/nvim
 
 FROM dev AS full
 
